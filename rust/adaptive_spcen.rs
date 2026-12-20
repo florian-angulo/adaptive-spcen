@@ -185,9 +185,12 @@ pub fn adaptive_spcen(
             let base_h = harmonic_prob(tonal, flux);
             let h_prob = (base_h + 0.35 * comb * (1.0 - base_h)).clamp(0.0, 1.0);
 
-            let s_target =
+            let s_target = if t < 10 {
+                S_MAX
+            } else {
                 (S_MIN + (1.0 - h_prob) * (S_MID - S_MIN) + (1.0 - h_prob) * flux * (S_MAX - S_MID))
-                    .clamp(S_MIN, S_MAX);
+                    .clamp(S_MIN, S_MAX)
+            };
             let eta_s = if s_target < s_state[f] {
                 ETA_S_DOWN
             } else {
