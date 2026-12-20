@@ -76,7 +76,7 @@ Non-stationary acoustic scenes challenge fixed tuning of $(s_f, \alpha_f, \delta
 ]
   \node[box, minimum width=2.0cm] (in) {Frame $E[t, f]$\\{\scriptsize ($O(F)$ RAM)}};
   \node[box, draw=accentTeal, very thick, right=0.55cm of in, minimum width=3.2cm] (obs) {\textbf{Causal Observables}\\{\scriptsize Tonal $H[t,f]$, Flux $V[t,f]$}\\{\scriptsize Background jump $B[t]$}};
-  \node[box, draw=accentIndigo, very thick, right=0.55cm of obs, minimum width=3.3cm] (law) {\textbf{Anti-Zipper Laws}\\{\scriptsize $s_{t,f} \in [0.008, 0.35]$}\\{\scriptsize $\alpha_{t,f} \in [0.72, 0.98]$}};
+  \node[box, draw=accentIndigo, very thick, right=0.55cm of obs, minimum width=3.3cm] (law) {\textbf{Anti-Zipper Laws}\\{\scriptsize $s_{t,f} \in [0.008, 0.35]$}\\{\scriptsize $\alpha_{t,f} \in [0.72, 1.00]$}};
   \node[box, fill=accentTeal!12, draw=accentTeal, very thick, right=0.55cm of law, minimum width=2.4cm] (out) {\textbf{Output $Y[t, f]$}\\{\scriptsize FM preserved}\\{\scriptsize Background whitened}};
   \draw[arr] (in) -- (obs);
   \draw[arr] (obs) -- (law);
@@ -151,7 +151,7 @@ Every frame $t$ requires only three persistent vectors of length $F$: the previo
 
 \section{Formal Guarantees in Lean 4.36.0}
 
-All five theorems below are formalized standalone over $\mathbb{Q}$ (\texttt{Rat}, pure \texttt{Init} kernel without Mathlib4) in \texttt{formal/adaptive\_spcen\_proof.lean} and fully checked by \texttt{lean.exe} (0~\texttt{sorry}, 0~\texttt{admit}). Theorems~2--4 establish one-step oracle properties under exact regime knowledge ($M_{t-1}=B$ or $B_0 \to B_1$). We present their complete proofs below, matching the exact hypotheses of the Lean~4 mechanization.
+All theorems below are formalized standalone over $\mathbb{Q}$ (\texttt{Rat}, pure \texttt{Init} kernel without Mathlib4) in \texttt{formal/adaptive\_spcen\_proof.lean} (0~\texttt{sorry}, 0~\texttt{admit}). Theorems~2--4 and~6 establish one-step oracle properties under exact regime knowledge ($M_{t-1}=B$ or $B_0 \to B_1$). We present their complete proofs below, matching the exact hypotheses of the Lean~4 mechanization.
 
 \begin{theorem}[BIBO stability and strict positivity (\texttt{adaptive\_iir\_bounds})]
 Let $(s_t)_{t \ge 1}$ be any sequence of poles in $[0, 1]$ and $(E_t)_{t \ge 0}$ an input satisfying $0 \le E_{\min} \le E_t \le E_{\max}$ with $E_{\min} \le M_0 \le E_{\max}$. Then, for all $t \in \mathbb{N}$:
@@ -230,6 +230,30 @@ Subtracting the two IIR updates gives:
 M_t(s_2) - M_t(s_1) = \big((1 - s_2) M_{\mathrm{prev}} + s_2 E\big) - \big((1 - s_1) M_{\mathrm{prev}} + s_1 E\big) = (s_2 - s_1)(E - M_{\mathrm{prev}}).
 \]
 Applying $|x \cdot y| = |x| \cdot |y|$ (\texttt{rat\_abs\_mul}) yields $|M_t(s_2) - M_t(s_1)| = |s_2 - s_1| \cdot |E - M_{\mathrm{prev}}|$ directly.
+\end{proof}
+
+\begin{theorem}[Generalization to {$\alpha \in (0, 1]$} (\texttt{adaptive\_strictly\_dominates\_static\_alpha})]
+Let $\alpha \in (0, 1]$ and $p(\alpha, u) = u^\alpha$ in the compression regime $u = M + \varepsilon > 1$, where $p(\alpha, u) > 0$ is strictly increasing in $u > 1$ and in $\alpha \in (0, 1]$. Under the hypotheses of Theorems~2--4, for $0 \le s_1 < s_2 \le 1$:
+\begin{enumerate}
+  \item (\texttt{harmonic\_agc\_strict\_anti\_monotone\_in\_s\_alpha}) Harmonic AGC response is strictly anti-monotone in $s$: $\mathrm{agc}_\alpha(s_2) < \mathrm{agc}_\alpha(s_1)$.
+  \item (\texttt{background\_residual\_strictly\_lower\_alpha}) For $0 < B_0 < B_1$, background residual is strictly lower under $s_2$: $B_1 / p(\alpha, M_t(s_2) + \varepsilon) < B_1 / p(\alpha, M_t(s_1) + \varepsilon)$.
+  \item (\texttt{adaptive\_strictly\_dominates\_static\_alpha}) The adaptive policy $(s_{\mathrm{harm}} = s_{\min}, s_{\mathrm{bg}} = s_{\max})$ strictly Pareto-dominates any static pole $s_{\mathrm{fix}} \in [s_{\min}, s_{\max}]$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Since $u = M_t(s) + \varepsilon > 1$ and $p(\alpha, \cdot)$ is strictly increasing on $(1, \infty)$ for any $\alpha \in (0, 1]$, strict monotonicity of $s \mapsto M_t(s) + \varepsilon$ (established in Theorems~2 and~3) composes with $p(\alpha, \cdot)$ and division anti-monotonicity (\texttt{rat\_div\_lt\_div\_of\_pos}) to yield both strict inequalities. Strict Pareto dominance follows by the exact same case split on $s_{\mathrm{fix}} = s_{\min}$ versus $s_{\mathrm{fix}} > s_{\min}$ as in Theorem~4.
+\end{proof}
+
+\begin{theorem}[Robustness under classification error $\delta_h$ (\texttt{adaptive\_iir\_classification\_error\_robustness})]
+Let $s(h) = s_{\max} - h(s_{\max} - s_{\min})$ with $s_{\min} \le s_{\max}$. If the estimated tonal probability $h'$ differs from $h$ by $\delta_h = h' - h$ with $|\delta_h| \le \Delta_h$, then the envelope deviation satisfies:
+\begin{equation}
+|M_t(s(h')) - M_t(s(h))| \le \Delta_h \cdot (s_{\max} - s_{\min}) \cdot |E_t - M_{t-1}|.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By Theorem~5, $|M_t(s(h')) - M_t(s(h))| = |s(h') - s(h)| \cdot |E_t - M_{t-1}| = |\delta_h| \cdot (s_{\max} - s_{\min}) \cdot |E_t - M_{t-1}| \le \Delta_h \cdot (s_{\max} - s_{\min}) \cdot |E_t - M_{t-1}|$.
 \end{proof}
 
 \section{Experimental Protocol, Benchmarks, and Adversarial Stress-Testing}
@@ -526,7 +550,7 @@ The standalone file \texttt{formal/adaptive\_spcen\_proof.lean} proves the follo
 Parameter & Value & Physical role \\
 \midrule
 $[s_{\min}, s_{\max}]$ & $[0.008,\, 0.35]$ & Harmonic freeze vs.\ noise tracking \\
-$[\alpha_{\min}, \alpha_{\max}]$ & $[0.72,\, 0.98]$ & Dynamic preservation vs.\ whitening \\
+$[\alpha_{\min}, \alpha_{\max}]$ & $[0.72,\, 1.00]$ & Dynamic preservation vs.\ whitening \\
 $[\delta_{\text{harm}}, \delta_{\text{bg}}]$ & $[1.2,\, 2.0]$ & Adaptive DRC bias \\
 $[r_{\text{harm}}, r_{\text{bg}}]$ & $[0.65,\, 0.45]$ & Adaptive DRC exponent \\
 $(\eta_{\downarrow}, \eta_{\uparrow}, \eta_p)$ & $(0.70,\, 0.15,\, 0.40)$ & Anti-zipper smoothing rates \\

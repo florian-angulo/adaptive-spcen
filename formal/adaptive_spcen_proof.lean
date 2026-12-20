@@ -607,4 +607,53 @@ theorem adaptive_strictly_dominates_static_alpha
 
 end CertifiedRationalAlphaBounds
 
+/-! ## Section 7 : Robustesse sous erreur de classification `delta_h` -/
+
+section ClassificationErrorRobustness
+
+/-- Loi de modulation causale du pôle `s(h) = s_max - h * (s_max - s_min)`. -/
+def poleSchedule (s_min s_max h : Rat) : Rat :=
+  s_max - h * (s_max - s_min)
+
+/-- **Théorème 7 (Robustesse sous erreur de classification `delta_h`)** :
+Si la probabilité tonale estimée `h'` diffère de `h` d'une erreur `delta_h = h' - h`
+avec `|delta_h| ≤ Δ_h`, alors l'écart sur l'enveloppe `M_t` est borné par
+`Δ_h * (s_max - s_min) * |E_t - M_{t-1}|`. -/
+theorem adaptive_iir_classification_error_robustness
+    {s_min s_max h h' delta_h Δ_h M_prev E : Rat}
+    (hs_le : s_min ≤ s_max)
+    (h_err : delta_h = h' - h)
+    (h_bound : delta_h.abs ≤ Δ_h) :
+    (stepEnv (poleSchedule s_min s_max h') M_prev E -
+     stepEnv (poleSchedule s_min s_max h) M_prev E).abs ≤
+    Δ_h * (s_max - s_min) * (E - M_prev).abs := by
+  have hstep_diff :
+      stepEnv (poleSchedule s_min s_max h') M_prev E -
+      stepEnv (poleSchedule s_min s_max h) M_prev E =
+      -(delta_h * (s_max - s_min)) * (E - M_prev) := by
+    simp only [stepEnv, poleSchedule]
+    rw [h_err]
+    rw [rat_sub_mul, rat_sub_mul, Rat.one_mul, Rat.one_mul]
+    rw [rat_sub_mul, rat_mul_sub, rat_mul_sub]
+    rw [Rat.sub_eq_add_neg, Rat.sub_eq_add_neg, Rat.sub_eq_add_neg]
+    ac_rfl
+  rw [hstep_diff, rat_abs_mul, rat_abs_mul]
+  have hneg_abs : (- (delta_h * (s_max - s_min))).abs = (delta_h * (s_max - s_min)).abs := by
+    by_cases hx : 0 ≤ delta_h * (s_max - s_min)
+    · have hle : -(delta_h * (s_max - s_min)) ≤ 0 := by
+        simpa [Rat.neg_zero] using (Rat.neg_le_neg hx)
+      rw [Rat.abs_of_nonpos hle, Rat.neg_neg, Rat.abs_of_nonneg hx]
+    · have hlt : delta_h * (s_max - s_min) < 0 := Rat.not_le.mp hx
+      have hge : 0 ≤ -(delta_h * (s_max - s_min)) := by
+        exact Rat.le_of_lt (Rat.lt_neg_iff.mpr (by simpa [Rat.neg_zero] using hlt))
+      rw [Rat.abs_of_nonneg hge, Rat.abs_of_nonpos (Rat.le_of_lt hlt)]
+  rw [hneg_abs, rat_abs_mul]
+  have hs_nonneg : 0 ≤ s_max - s_min := (Rat.le_iff_sub_nonneg s_min s_max).mp hs_le
+  rw [Rat.abs_of_nonneg hs_nonneg]
+  have h1 : delta_h.abs * (s_max - s_min) ≤ Δ_h * (s_max - s_min) :=
+    Rat.mul_le_mul_of_nonneg_right h_bound hs_nonneg
+  exact Rat.mul_le_mul_of_nonneg_right h1 (Rat.abs_nonneg (E - M_prev))
+
+end ClassificationErrorRobustness
+
 end AdaptiveSpcenProof
